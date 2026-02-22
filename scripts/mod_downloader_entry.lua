@@ -13,6 +13,7 @@ local package_ids = {
   "BattleNetwork6.Libraries.CubesAndBoulders",
   "dev.konstinople.library.iterator",
   "dev.konstinople.library.ai",
+  "dev.konstinople.library.turn_based",
   "dev.konstinople.library.sliding_obstacle",
   -- statuses
   "BattleNetwork6.Statuses.Cage",
