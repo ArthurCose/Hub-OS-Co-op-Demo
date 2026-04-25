@@ -39,7 +39,7 @@ end
 function Activity:_init()
   self._update_area = function(event)
     self:_remove_from_area(event.player_id)
-    self:_add_to_area(event.player_id, Net.get_player_area(event.player_id))
+    self:_add_to_area(event.player_id, Net.get_actor_area(event.player_id))
   end
 
   Net:on("player_area_transfer", self._update_area)
@@ -91,7 +91,7 @@ end
 ---@param player_id Net.ActorId
 function Activity:_connect(player_id)
   table.insert(self._player_list, player_id)
-  self:_add_to_area(player_id, Net.get_player_area(player_id))
+  self:_add_to_area(player_id, Net.get_actor_area(player_id))
   self._event_emitter:emit("player_join", { player_id = player_id })
 end
 

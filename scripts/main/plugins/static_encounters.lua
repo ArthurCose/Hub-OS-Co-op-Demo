@@ -87,7 +87,7 @@ function StaticEncountersPlugin:init(activity)
         end
 
         Net.lock_player_input(event.player_id)
-        Net.set_player_emote(event.player_id, SURPRISED_EMOTE)
+        Net.set_actor_emote(event.player_id, SURPRISED_EMOTE)
         encounter.caught_players[#encounter.caught_players + 1] = event.player_id
 
         self._caught_players[event.player_id] = true

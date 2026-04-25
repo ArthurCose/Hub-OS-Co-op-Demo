@@ -18,9 +18,9 @@ Net:on("actor_interaction", function(event)
   end
 
   -- face the player
-  local player_position = Net.get_player_position(event.player_id)
-  local bot_position = Net.get_bot_position(event.actor_id)
-  Net.set_bot_direction(event.actor_id, Direction.diagonal_from_points(bot_position, player_position))
+  local player_position = Net.get_actor_position(event.player_id)
+  local bot_position = Net.get_actor_position(event.actor_id)
+  Net.set_actor_direction(event.actor_id, Direction.diagonal_from_points(bot_position, player_position))
 
   if Ampstr.serious(event.player_id) then
     return

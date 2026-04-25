@@ -2,14 +2,20 @@
 -- https://luals.github.io/wiki/annotations/
 ---@diagnostic disable: missing-return, unused-local
 
+--- Similar to print, but for errors.
+function printerr(...) end
+
 ---@class Net.ActorId
 
 ---@class Net.SpriteId
 
+---@class Net.BattleId
+
 ---@class Net.EventEmitter
 Net.EventEmitter = {}
 
----@class Net.Promise<T>: { and_then: fun(callback: fun(T)) }
+---@class Net.Promise<T>: { and_then: fun(callback: fun(value: T)) }
+---@class Net.Promise: { and_then: fun(callback: fun()) }
 
 ---@class Net.Position
 ---@field x number
@@ -19,8 +25,8 @@ Net.EventEmitter = {}
 ---@class Net.Object
 ---@field id number
 ---@field name string
----@field class string deprecated
----@field type string
+---@field class string
+---@field type string deprecated
 ---@field visible boolean
 ---@field x number
 ---@field y number
@@ -33,8 +39,8 @@ Net.EventEmitter = {}
 
 ---@class Net.ObjectOptions
 ---@field name? string
----@field class? string deprecated
----@field type? string
+---@field class? string
+---@field type? string deprecated
 ---@field visible? boolean
 ---@field privacy? boolean
 ---@field x? number
@@ -70,9 +76,11 @@ Net.EventEmitter = {}
 ---@field texture_path? string
 ---@field animation_path? string
 ---@field animation? string
+---@field loop_animation? boolean
 ---@field x? number
 ---@field y? number
 ---@field z? number
+---@field sprite_layer? number The render priority of the sprite, differs from map layers. Negative values are closer to the camera
 ---@field direction? string
 ---@field solid? boolean
 
@@ -81,8 +89,8 @@ Net.EventEmitter = {}
 ---```lua
 ---keyframes: {
 ---  properties: {
----    property: "Animation" | "Animation Speed" | "X" | "Y" | "Z" | "ScaleX" | "ScaleY" | "Rotation" | "Direction" | "Sound Effect" | "Sound Effect Loop",
----    ease?: "Linear" | "In" | "Out" | "InOut" | "Floor",
+---    property: "Animation" | "Animation Loop" | "Animation Speed" | "X" | "Y" | "Z" | "ScaleX" | "ScaleY" | "Rotation" | "Direction" | "Sound Effect" | "Sound Effect Loop",
+---    ease?: "Linear" | "In" | "Out" | "InOut" | "Floor" | "Ceil",
 ---    value: number | string
 ---  }[],
 ---  duration: number
@@ -93,8 +101,8 @@ Net.EventEmitter = {}
 ---@field duration? number in seconds
 
 ---@class Net.ActorPropertyKeyframe
----@field property "Animation" | "Animation Speed" | "X" | "Y" | "Z" | "ScaleX" | "ScaleY" | "Rotation" | "Direction" | "Sound Effect" | "Sound Effect Loop"
----@field ease? "Linear" | "In" | "Out" | "InOut" | "Floor",
+---@field property "Animation" | "Animation Loop" | "Animation Speed" | "X" | "Y" | "Z" | "ScaleX" | "ScaleY" | "Rotation" | "Direction" | "Sound Effect" | "Sound Effect Loop"
+---@field ease? "Linear" | "In" | "Out" | "InOut" | "Floor" | "Ceil",
 ---@field value number | string
 
 ---@class Net.ItemDefinition
@@ -105,6 +113,9 @@ Net.EventEmitter = {}
 ---@class Net.TextboxOptions
 ---@field mug? Net.TextureAnimationPair
 ---@field text_style? Net.TextStyle
+---@field initial_response? string | number
+---@field cancel_response? string | number Supports prompts and quizzes. Quizzes accept positive integers or zero.
+---@field character_limit? number Used for text inputs
 
 ---Example:
 ---
@@ -120,7 +131,7 @@ Net.EventEmitter = {}
 ---Net.message_player(player_id, message, textbox_options)
 ---```
 ---@class Net.TextStyle
----@field font_name? string
+---@field font? string
 ---@field monospace? boolean
 ---@field min_glyph_width? number
 ---@field letter_spacing? number
@@ -145,13 +156,29 @@ Net.EventEmitter = {}
 ---@field texture_path string
 ---@field animation_path? string
 ---@field animation? string Animation state, this state will be looped.
+---@field loop_animation? boolean
+
+---@class Net.TextSpriteOptions
+---@field player_id? Net.ActorId Restricts visibility to this specific player if set.
+---@field parent_id "widget" | "hud" | Net.ActorId
+---A point defined in the parent's animation file or built-in point such as "EMOTE".
+---If unset the origin will be used.
+---
+---For "widget" and "hud" the origin is the top left of the screen.
+---@field parent_point? string
+---@field x? number Offset from `parent_point` in screen pixels
+---@field y? number Offset from `parent_point` in screen pixels
+---@field layer? number Used for sorting sprites relative to the parent. Use negatives if you want to display in front of other sprites.
+---@field text string
+---@field text_style Net.TextStyle
+---@field h_align? "left" | "center" | "right"
+---@field v_align? "top" | "center" | "bottom"
+
+---@class Net.ReferOptions
+---@field unless_installed? boolean
 
 --- All fields are in the range: [0, 255]
----@class Net.Color
----@field r number
----@field g number
----@field b number
----@field a? number
+---@alias Net.Color { r: number, g: number, b: number, a?: number } | [number, number, number, number?]
 
 ---@class Net.TextureAnimationPair
 ---@field texture_path string
@@ -182,14 +209,11 @@ Net.EventEmitter = {}
 ---@field player_id Net.ActorId
 ---@field won boolean
 ---@field health number
----@field score number
 ---@field time number
 ---@field ran boolean
+---@field connection_failed boolean
 ---@field emotion string
 ---@field turns number
----@field allies { name: string, health: number }[]
----@field enemies { name: string, health: number }[]
----@field neutral { name: string, health: number }[]
 
 ---@class Net.RequestOptions
 ---@field method? string
@@ -203,7 +227,8 @@ Async = {}
 ---@class Net: Net.EventEmitter
 Net = {}
 
---- Constructs a new EventEmitter instance.
+--- Returns [Net.EventEmitter](https://docs.hubos.dev/server/lua-api/event-emitters)
+---@return Net.EventEmitter
 function Net.EventEmitter.new() end
 
 --- Parameters after `event_name` are custom and passed to event listeners.
@@ -624,13 +649,13 @@ function Net.remove_object(area_id, object_id) end
 ---@param name string
 function Net.set_object_name(area_id, object_id, name) end
 
---- Changes the object's type, clients will be updated at the end of the tick.
+--- Changes the object's type / class, clients will be updated at the end of the tick.
 ---@param area_id string
 ---@param object_id number|string
 ---@param type string
 function Net.set_object_type(area_id, object_id, type) end
 
---- Deprecated. Use set_object_type instead.
+--- Changes the object's type / class, clients will be updated at the end of the tick.
 ---@param area_id string
 ---@param object_id number|string
 ---@param class string
@@ -824,6 +849,13 @@ function Net.quiz_player(player_id, option_a, option_b, option_c, textbox_option
 ---@param default_text? string
 function Net.prompt_player(player_id, character_limit, default_text) end
 
+--- Displays a textbox that accepts text input.
+---
+--- See [textbox_response](https://docs.hubos.dev/server/lua-api/events#textbox_response) or the [async](https://docs.hubos.dev/server/lua-api/async#asyncprompt_playerplayer_id-textbox_options) version of this function for handling responses.
+---@param player_id Net.ActorId
+---@param textbox_options? Net.TextboxOptions
+function Net.prompt_player(player_id, textbox_options) end
+
 --- - `color`: [Net.Color](https://docs.hubos.dev/server/lua-api/widgets#netcolor)
 --- - `posts`: [Net.BoardPost[]](https://docs.hubos.dev/server/lua-api/widgets#netboardpost)
 ---
@@ -831,20 +863,20 @@ function Net.prompt_player(player_id, character_limit, default_text) end
 ---@param player_id Net.ActorId
 ---@param board_name string
 ---@param color Net.Color
----@param posts Net.BoardPost
+---@param posts Net.BoardPost[]
 ---@param open_instantly? boolean
 ---@return Net.EventEmitter
 function Net.open_board(player_id, board_name, color, posts, open_instantly) end
 
 --- Issues may arise when multiple scripts create boards at the same time.
 ---@param player_id Net.ActorId
----@param posts Net.BoardPost
+---@param posts Net.BoardPost[]
 ---@param post_id? string
 function Net.prepend_posts(player_id, posts, post_id) end
 
 --- Issues may arise when multiple scripts create boards at the same time.
 ---@param player_id Net.ActorId
----@param posts Net.BoardPost
+---@param posts Net.BoardPost[]
 ---@param post_id? string
 function Net.append_posts(player_id, posts, post_id) end
 
@@ -873,6 +905,18 @@ function Net.open_shop(player_id, shop_items, mug_texture_path, mug_animation_pa
 ---@param message string
 function Net.set_shop_message(player_id, message) end
 
+--- Issues may arise when multiple scripts create shops at the same time.
+---@param player_id Net.ActorId
+---@param shop_items Net.ShopItem[]
+---@param item_id? string
+function Net.prepend_shop_items(player_id, shop_items, item_id) end
+
+--- Issues may arise when multiple scripts create bshopsoards at the same time.
+---@param player_id Net.ActorId
+---@param shop_items Net.ShopItem[]
+---@param item_id? string
+function Net.append_shop_items(player_id, shop_items, item_id) end
+
 --- - `shop_item`: [Net.ShopItem](https://docs.hubos.dev/server/lua-api/widgets#netshopitem)
 ---
 --- Replaces the `shop_item` for the item matching the `id`.
@@ -892,6 +936,13 @@ function Net.remove_shop_item(player_id, item_id) end
 ---@return Net.SpriteId
 function Net.create_sprite(sprite_options) end
 
+--- - `text_sprite_options` [Net.TextSpriteOptions](https://docs.hubos.dev/server/lua-api/widgets#nettextspriteoptions)
+---
+--- Returns sprite_id
+---@param text_sprite_options Net.TextSpriteOptions
+---@return Net.SpriteId
+function Net.create_text_sprite(text_sprite_options) end
+
 --- Sets the animation state for the sprite.
 ---@param sprite_id Net.SpriteId
 ---@param state_name string
@@ -900,21 +951,21 @@ function Net.animate_sprite(sprite_id, state_name, loop) end
 
 --- Deletes the the sprite.
 ---@param sprite_id Net.SpriteId
-function Net.delete_sprite(sprite_id) end
+function Net.remove_sprite(sprite_id) end
 
 --- - `color`: [Net.Color](https://docs.hubos.dev/server/lua-api/widgets#netcolor)
 ---
 --- Sets the color of the marker used in the map menu to represent this player. Defaults to `{ r: 0, g: 0, b: 0, a: 0 }`
 ---@param player_id Net.ActorId
 ---@param color Net.Color
-function Net.set_player_map_color(player_id, color) end
+function Net.set_actor_map_color(player_id, color) end
 
---- - `color`: [Net.Color](https://docs.hubos.dev/server/lua-api/widgets#netcolor)
+--- Sends a link to the player to open in the browser. Permission will be asked before opening.
 ---
---- Sets the color of the marker used in the map menu to represent this bot. Defaults to `{ r: 0, g: 0, b: 0, a: 0 }`
----@param bot_id Net.ActorId
----@param color Net.Color
-function Net.set_bot_map_color(bot_id, color) end
+--- Supports `http://` and `https://` protocols.
+---@param player_id Net.ActorId
+---@param address string
+function Net.refer_link(player_id, address) end
 
 --- Opens a menu for the player to save the referred server.
 ---@param player_id Net.ActorId
@@ -925,7 +976,8 @@ function Net.refer_server(player_id, name, address) end
 --- Opens a menu on the client for the player to view and install a package from their preferred package repo.
 ---@param player_id Net.ActorId
 ---@param package_id string
-function Net.refer_package(player_id, package_id) end
+---@param refer_options? Net.ReferOptions
+function Net.refer_package(player_id, package_id, refer_options) end
 
 --- Gets permission from the player to permanently install a package on their client, allowing for the package to be used when disconnected and while on other servers.
 ---
@@ -946,11 +998,6 @@ function Net.list_players(area_id) end
 ---@return boolean
 function Net.is_player(player_id) end
 
---- Returns the `area_id` for the area the player is currently in.
----@param player_id Net.ActorId
----@return string
-function Net.get_player_area(player_id) end
-
 --- Returns the IP address of the player as a string. Useful for creating connection whitelists/blacklists.
 ---
 --- If you want to track data use [Net.get_player_secret()](https://docs.hubos.dev/server/lua-api/player-data#netget_player_secretplayer_id). Otherwise you'll have issues when multiple players live within the same house.
@@ -958,76 +1005,15 @@ function Net.get_player_area(player_id) end
 ---@return string
 function Net.get_player_ip(player_id) end
 
---- Returns the name of the player. "Nickname" in config.
----@param player_id Net.ActorId
----@return string
-function Net.get_player_name(player_id) end
-
---- Sets the name of the player for all players to see.
----@param player_id Net.ActorId
----@param name string
-function Net.set_player_name(player_id, name) end
-
---- Returns the facing direction of the player.
----@param player_id Net.ActorId
----@return string
-function Net.get_player_direction(player_id) end
-
---- Returns [Net.Position](https://docs.hubos.dev/server/lua-api/misc#netposition)
----@param player_id Net.ActorId
----@return Net.Position
-function Net.get_player_position(player_id) end
-
---- Returns the player's position using multi-values.
----
---- ```lua
---- local x, y, z = Net.get_player_position_multi(bot_id)
---- ```
----@param player_id Net.ActorId
----@return number, number, number
-function Net.get_player_position_multi(player_id) end
-
 --- Returns [Net.TextureAnimationPair](https://docs.hubos.dev/server/lua-api/widgets#nettextureanimationpair)
 ---@param player_id Net.ActorId
 ---@return Net.TextureAnimationPair
 function Net.get_player_mugshot(player_id) end
 
---- Returns [Net.TextureAnimationPair](https://docs.hubos.dev/server/lua-api/widgets#nettextureanimationpair)
----@param player_id Net.ActorId
----@return Net.TextureAnimationPair
-function Net.get_player_avatar(player_id) end
-
---- Sets the texture file and animation file used to display the player.
----@param player_id Net.ActorId
----@param texture_path string
----@param animation_path string
-function Net.set_player_avatar(player_id, texture_path, animation_path) end
-
 --- Returns the name of the playable character used by the player.
 ---@param player_id Net.ActorId
 ---@return string
 function Net.get_player_avatar_name(player_id) end
-
---- Displays an emote above the player. `emote_id` is the name of an animation state in the emotes animation.
----
---- An invalid `emote_id` will hide an existing emote.
----@param player_id Net.ActorId
----@param emote_id string
-function Net.set_player_emote(player_id, emote_id) end
-
---- - `emoter_id`: a `bot_id` or `player_id`
----
---- Displays an emote exclusively to this player.
----@param player_id Net.ActorId
----@param emoter_id Net.ActorId
----@param emote_id string
-function Net.exclusive_player_emote(player_id, emoter_id, emote_id) end
-
---- Sets the animation state for the player, the default states will be used if the player moves.
----@param player_id Net.ActorId
----@param state_name string
----@param loop? boolean
-function Net.animate_player(player_id, state_name, loop) end
 
 --- Allows for assets to be sent ahead of time to reduce apparent server hiccups.
 ---@param player_id Net.ActorId
@@ -1053,6 +1039,14 @@ function Net.exclude_actor_for_player(player_id, actor_id) end
 ---@param player_id Net.ActorId
 ---@param actor_id Net.ActorId
 function Net.include_actor_for_player(player_id, actor_id) end
+
+--- - `emoter_id`: a `bot_id` or `player_id`
+---
+--- Displays an emote exclusively to this player.
+---@param player_id Net.ActorId
+---@param emoter_id Net.ActorId
+---@param emote_id string
+function Net.exclusive_actor_emote_for_player(player_id, emoter_id, emote_id) end
 
 --- - `range_x`: number
 --- - `range_y`: number
@@ -1117,14 +1111,20 @@ function Net.lock_player_input(player_id) end
 ---@param player_id Net.ActorId
 function Net.unlock_player_input(player_id) end
 
---- Teleports the player to a new position.
+--- Returns true if there's any locks on the player's movement.
+---
+--- Unaffected by input locks.
 ---@param player_id Net.ActorId
----@param warp boolean
----@param x number
----@param y number
----@param z number
----@param direction? string
-function Net.teleport_player(player_id, warp, x, y, z, direction) end
+---@return boolean
+function Net.is_player_movement_locked(player_id) end
+
+--- Prevents the player from moving. Multiple locks can exist at a time.
+---@param player_id Net.ActorId
+function Net.lock_player_movement(player_id) end
+
+--- Removes a lock on the player's movement.
+---@param player_id Net.ActorId
+function Net.unlock_player_movement(player_id) end
 
 --- - `path`: `string`
 ---   - Server asset path to a toml file.
@@ -1132,6 +1132,10 @@ function Net.teleport_player(player_id, warp, x, y, z, direction) end
 --- Expecting structure:
 ---
 --- ```toml
+--- [augments]
+--- blocks_enabled = true
+--- drives_enabled = true
+---
 --- [deck]
 ---@param player_id Net.ActorId
 ---@param path string
@@ -1149,35 +1153,62 @@ function Net.is_player_battling(player_id) end
 
 --- - `encounter_data`: anything that could be represented as JSON.
 ---   - Read as second param in encounter_init for the encounter package
+---
+--- Returns an event emitter and a battle id.
+---
+--- ```lua
+--- local emitter, battle_id = Net.initiate_encounter(player_id, "/server/mods/my-encounter")
+--- ```
 ---@param player_id Net.ActorId
 ---@param package_path string
 ---@param encounter_data? any
+---@return Net.EventEmitter, Net.BattleId
 function Net.initiate_encounter(player_id, package_path, encounter_data) end
 
 --- - `encounter_data`: anything that could be represented as JSON.
 ---   - Read as second param in encounter_init for the encounter package
+---
+--- Returns an event emitter and a battle id.
+---
+--- ```lua
+--- local emitter, battle_id = Net.initiate_pvp(player_a, player_b, "/server/mods/my-encounter")
+--- ```
 ---@param player_1_id Net.ActorId
 ---@param player_2_id Net.ActorId
 ---@param package_path? string
 ---@param encounter_data? any
+---@return Net.EventEmitter, Net.BattleId
 function Net.initiate_pvp(player_1_id, player_2_id, package_path, encounter_data) end
 
 --- - `encounter_data`: anything that could be represented as JSON.
 ---   - Read as second param in encounter_init for the encounter package
+---
+--- Returns an event emitter and a battle id.
+---
+--- ```lua
+--- local emitter, battle_id = Net.initiate_netplay(player_ids, "/server/mods/my-encounter")
+--- ```
 ---@param player_ids Net.ActorId[]
 ---@param package_path? string
 ---@param encounter_data? any
+---@return Net.EventEmitter, Net.BattleId
 function Net.initiate_netplay(player_ids, package_path, encounter_data) end
 
---- Sends the player to a different area.
----@param player_id Net.ActorId
----@param area_id string
----@param warp_in? boolean
----@param x? number
----@param y? number
----@param z? number
----@param direction? string
-function Net.transfer_player(player_id, area_id, warp_in, x, y, z, direction) end
+--- Sends data to callbacks provided to [encounter:on_server_message()](https://docs.hubos.dev/client/lua-api/field-api/encounter#encounteron_server_messagefunctiondata) in encounter mods sent to the client.
+---
+--- ```lua
+--- local emitter, battle_id = Net.initiate_encounter(player_ids, "/server/mods/my-encounter")
+---
+--- emitter:on("battle_message", function(event)
+---   -- read and respond to encounter:send_to_server() messages
+---   print(event.data)
+---   Net.send_battle_message(battle_id, "Pong!")
+---   Net.send_battle_message(battle_id, { a = "b" })
+--- end)
+--- ```
+---@param battle_id Net.BattleId
+---@param encounter_data any
+function Net.send_battle_message(battle_id, encounter_data) end
 
 --- - `data`: `string`
 ---   - Readable in [player_request](https://docs.hubos.dev/server/lua-api/events#player_request) on the remote server
@@ -1320,9 +1351,9 @@ function Net.give_player_card(player_id, package_id, code, amount) end
 --- Returns the amount of matching cards the player owns.
 ---@param player_id Net.ActorId
 ---@param package_id string
----@param color Net.Color
+---@param color_name string
 ---@return number
-function Net.get_player_block_count(player_id, package_id, color) end
+function Net.get_player_block_count(player_id, package_id, color_name) end
 
 --- Adds blocks to the player's pack.
 ---
@@ -1331,9 +1362,9 @@ function Net.get_player_block_count(player_id, package_id, color) end
 --- Accepts negative amount.
 ---@param player_id Net.ActorId
 ---@param package_id string
----@param color Net.Color
+---@param color_name string
 ---@param amount? number
-function Net.give_player_block(player_id, package_id, color, amount) end
+function Net.give_player_block(player_id, package_id, color_name, amount) end
 
 --- Returns true if the player can use the playable character's abilities.
 ---@param player_id Net.ActorId
@@ -1348,10 +1379,23 @@ function Net.player_character_enabled(player_id, package_id) end
 ---@param package_id string
 function Net.enable_player_character(player_id, package_id) end
 
+--- Restricts access to menu items relevant to equipment.
+---@param player_id Net.ActorId
+function Net.lock_player_equipment(player_id) end
+
+--- Allows the player to access menu items relevant to equipment again.
+---@param player_id Net.ActorId
+function Net.unlock_player_equipment(player_id) end
+
 --- Returns a list of `bot_id`s.
 ---@param area_id string
 ---@return Net.ActorId[]
 function Net.list_bots(area_id) end
+
+--- Returns true if the id matches an existing bot.
+---@param bot_id Net.ActorId
+---@return boolean
+function Net.is_bot(bot_id) end
 
 --- - `bot_options`: [Net.BotOptions](https://docs.hubos.dev/server/lua-api/bots#netbotoptions)
 ---
@@ -1362,110 +1406,143 @@ function Net.list_bots(area_id) end
 ---@return Net.ActorId
 function Net.create_bot(bot_options) end
 
---- Returns true if the id matches an existing bot.
----@param bot_id Net.ActorId
----@return boolean
-function Net.is_bot(bot_id) end
-
 --- Deletes the bot and notifies clients in the same area.
 ---@param bot_id Net.ActorId
 ---@param warp_out? boolean
 function Net.remove_bot(bot_id, warp_out) end
 
---- Returns the `area_id` for the area the bot is currently in.
----@param bot_id Net.ActorId
----@return string
-function Net.get_bot_area(bot_id) end
+--- Returns true if the id matches an existing actor.
+---@param actor_id Net.ActorId
+---@return boolean
+function Net.is_actor(actor_id) end
 
---- Returns the name shown to players for the bot.
----@param bot_id Net.ActorId
+--- Returns the `area_id` for the area the actor is currently in.
+---@param actor_id Net.ActorId
 ---@return string
-function Net.get_bot_name(bot_id) end
+function Net.get_actor_area(actor_id) end
 
---- Sets the name shown to players for the bot.
----@param bot_id Net.ActorId
+--- Returns the name shown to players for the actor.
+---
+--- For player actors, this will default to "Nickname" in config.
+---@param actor_id Net.ActorId
+---@return string
+function Net.get_actor_name(actor_id) end
+
+--- Sets the name shown to players for the actor.
+---@param actor_id Net.ActorId
 ---@param name string
-function Net.set_bot_name(bot_id, name) end
+function Net.set_actor_name(actor_id, name) end
 
---- Returns the facing direction of the bot.
----@param bot_id Net.ActorId
+--- Returns the facing direction of the actor.
+---@param actor_id Net.ActorId
 ---@return string
-function Net.get_bot_direction(bot_id) end
+function Net.get_actor_direction(actor_id) end
 
---- Sets the facing direction of the bot.
+--- Sets the facing direction of the actor.
+---
+--- This is immediate for bots, delayed by a network round trip for player actors.
 ---@param bot_id Net.ActorId
 ---@param direction string
-function Net.set_bot_direction(bot_id, direction) end
+function Net.set_actor_direction(bot_id, direction) end
 
 --- Returns [Net.Position](https://docs.hubos.dev/server/lua-api/misc#netposition)
----@param bot_id Net.ActorId
+---@param actor_id Net.ActorId
 ---@return Net.Position
-function Net.get_bot_position(bot_id) end
+function Net.get_actor_position(actor_id) end
 
---- Returns the bot's position using multi-values.
----
---- ```lua
---- local x, y, z = Net.get_bot_position_multi(bot_id)
---- ```
----@param bot_id Net.ActorId
+--- Returns the actor's position using multi-values.
+---@param actor_id Net.ActorId
 ---@return number, number, number
-function Net.get_bot_position_multi(bot_id) end
+function Net.get_actor_position_multi(actor_id) end
 
---- Sets the position of the bot, will play a warp animation on the clients if the bot is moving too fast.
----@param bot_id Net.ActorId
+--- Moves the actor, will play a warp animation on the clients if the actor is moving too fast.
+---
+--- This is immediate for bots, delayed by a network round trip for player actors.
+---@param actor_id Net.ActorId
 ---@param x number
 ---@param y number
 ---@param z number
-function Net.move_bot(bot_id, x, y, z) end
+---@param direction? string
+function Net.move_actor(actor_id, x, y, z, direction) end
 
---- Sets the area and position of the bot.
----@param bot_id Net.ActorId
+--- If the actor belongs to a player, it will play a warp animation for the movement on that player's client, otherwise works identically to `Net.move_actor()`
+---
+--- This is immediate for bots, delayed by a network round trip for player actors.
+---@param actor_id Net.ActorId
+---@param x number
+---@param y number
+---@param z number
+---@param direction? string
+function Net.warp_actor(actor_id, x, y, z, direction) end
+
+--- Sends the actor to a different area.
+---
+--- This is immediate for bots, delayed by a network round trip for player actors.
+---
+--- ```lua
+--- local x, y, z = Net.get_actor_position_multi(actor_id)
+--- ```
+---@param player_id Net.ActorId
 ---@param area_id string
 ---@param warp_in? boolean
 ---@param x? number
 ---@param y? number
 ---@param z? number
-function Net.transfer_bot(bot_id, area_id, warp_in, x, y, z) end
+---@param direction? string
+function Net.transfer_actor(player_id, area_id, warp_in, x, y, z, direction) end
 
---- Not implemented.
----@param bot_id Net.ActorId
----@param solid boolean
-function Net.set_bot_solid(bot_id, solid) end
-
---- Sets texture and animation files used to display the bot.
----@param bot_id Net.ActorId
+--- Sets texture and animation files used to display the actor.
+---@param actor_id Net.ActorId
 ---@param texture_path string
 ---@param animation_path string
-function Net.set_bot_avatar(bot_id, texture_path, animation_path) end
+function Net.set_actor_avatar(actor_id, texture_path, animation_path) end
 
---- Displays an emote above the bot. `emote_id` is the name of an animation state in the emotes animation.
+--- Returns a number, the sprite layer (render priority) of the actor.
+---
+--- This differs from map layers, and is used for deciding the render order within the layer.
+---
+--- Negative values render closer to the camera.
+---@param actor_id Net.ActorId
+---@return number
+function Net.get_actor_sprite_layer(actor_id) end
+
+--- Sets the sprite layer (render priority) of the actor.
+---
+--- This differs from map layers, and is used for deciding the render order within the layer.
+---
+--- Negative values render closer to the camera.
+---@param actor_id Net.ActorId
+---@param sprite_layer number
+function Net.set_actor_sprite_layer(actor_id, sprite_layer) end
+
+--- Displays an emote above the actor. `emote_id` is the name of an animation state in the emotes animation.
 ---
 --- An invalid `emote_id` will hide an existing emote.
----@param bot_id Net.ActorId
+---@param actor_id Net.ActorId
 ---@param emote_id string
-function Net.set_bot_emote(bot_id, emote_id) end
+function Net.set_actor_emote(actor_id, emote_id) end
 
---- Sets the animation state for the bot, the default states will be used if the bot moves.
----@param bot_id Net.ActorId
+--- Sets the animation state for the actor, the default states will be used if the actor moves.
+---@param actor_id Net.ActorId
 ---@param state_name string
 ---@param loop? boolean
-function Net.animate_bot(bot_id, state_name, loop) end
+function Net.animate_actor(actor_id, state_name, loop) end
 
---- - `keyframes`: [Net.ActorKeyframe[]](https://docs.hubos.dev/server/lua-api/actor-property-animations#netactorkeyframe)
+--- - `keyframes`: [Net.ActorKeyframe[]](https://docs.hubos.dev/server/lua-api/actor-api#netactorkeyframe)
 ---
---- Interpolated animation for fancy effects.
+--- Interpolated animations for fancy effects.
 ---
 --- If a keyframe at duration 0 does not exist for a property, the client will default to initial values or a blank value. Ex: X/Y/Z will use the actor's current position, and "Sound Effect" would use blank / play no sounds.
 ---
 --- If the position is not animated, the player can control their actor while the animations play.
 ---
---- The final state of the animation will stick to the player, excluding sounds.
+--- The final state of the animation will stick to the actor, excluding sounds.
 ---
 --- ```lua
 --- Net:on("tile_interaction", function(event)
----   local position = Net.get_player_position(event.player_id)
+---   local position = Net.get_actor_position(event.player_id)
 ---
----   -- a stretched jump. if the player disappears, you may need to add a new tile layer
+---   -- a stretched jump. if the actor disappears, you may need to add a new tile layer
 ---   local keyframes = {
 ---     {
 ---       properties = {
@@ -1483,51 +1560,14 @@ function Net.animate_bot(bot_id, state_name, loop) end
 ---     }
 ---   }
 ---
----   Net.animate_player_properties(event.player_id, keyframes)
+---   Net.animate_actor_properties(event.player_id, keyframes)
 --- end)
 --- ```
 ---
 --- If you need something to happen when the animation ends, you should use [Async.sleep()](https://docs.hubos.dev/server/lua-api/async#asyncsleepseconds)
----@param player_id Net.ActorId
+---@param actor_id Net.ActorId
 ---@param keyframes Net.ActorKeyframe[]
-function Net.animate_player_properties(player_id, keyframes) end
-
---- - `keyframes`: [Net.ActorKeyframe[]](https://docs.hubos.dev/server/lua-api/actor-property-animations#netactorkeyframe)
----
---- Interpolated animation for fancy effects.
----
---- If a keyframe at duration 0 does not exist for a property, the client will default to initial values or a blank value. Ex: X/Y/Z will use the actor's current position, and "Sound Effect" would use blank / play no sounds.
----
---- The final state of the animation will stick to the bot, excluding sounds.
----
---- ```lua
---- local position = Net.get_bot_position(bot_id)
----
---- -- a stretched jump. if the bot disappears, you may need to add a new tile layer
---- local keyframes = {
----   {
----     properties = {
----       { property = "Z",      value = position.z + 1, ease = "Out" },
----       { property = "ScaleY", value = 1.5,            ease = "Out" }
----     },
----     duration = 0.5
----   },
----   {
----     properties = {
----       { property = "Z",      value = position.z, ease = "In" },
----       { property = "ScaleY", value = 1,          ease = "In" }
----     },
----     duration = 0.5
----   }
---- }
----
---- Net.animate_bot_properties(bot_id, keyframes)
---- ```
----
---- If you need something to happen when the animation ends, you should use [Async.sleep()](https://docs.hubos.dev/server/lua-api/async#asyncsleepseconds)
----@param bot_id Net.ActorId
----@param keyframes Net.ActorKeyframe[]
-function Net.animate_bot_properties(bot_id, keyframes) end
+function Net.animate_actor_properties(actor_id, keyframes) end
 
 --- - `content`: `string`
 ---
@@ -1571,7 +1611,7 @@ function Net.provide_asset_for_player(player_id, path) end
 
 --- Similar to [Net.provide_asset_for_player](https://docs.hubos.dev/server/lua-api/assets#netprovide_asset_for_playerplayer_id-path), but also loads the package on the client.
 ---
---- This does not "install" packages on the client. Use [Net.offer_package()](https://docs.hubos.dev/server/lua-api/widgets#netoffer_packageplayer_id-package_path) or [Net.refer_package()](https://docs.hubos.dev/server/lua-api/widgets#netrefer_packageplayer_id-package_id) for that use case.
+--- This does not "install" packages on the client. Use [Net.offer_package()](https://docs.hubos.dev/server/lua-api/widgets#netoffer_packageplayer_id-package_path) or [Net.refer_package()](https://docs.hubos.dev/server/lua-api/widgets#netrefer_packageplayer_id-package_id-refer_options) for that use case.
 ---
 --- Calling in response to `player_request` will cause cached files on the client to be ignored.
 ---@param player_id Net.ActorId
@@ -1663,8 +1703,9 @@ function Async.await(async_iterator) end
 
 --- Can only be used within an async scope or coroutine.
 ---
---- Takes a list of promises and returns a list of values.
+--- Returns a list of resolved values.
 ---@param promises Net.Promise<any>[]
+---@return any[]
 function Async.await_all(promises) end
 
 --- Returns a promise, resolves to the return value.
@@ -1683,6 +1724,13 @@ function Async.await_all(promises) end
 ---@return Net.Promise<T>
 function Async.create_scope(callback) end
 
+--- Similar to [`Async.create_scope<T>()`](https://docs.hubos.dev/server/lua-api/async#asynccreate_scopetfunction-t)
+---
+--- Returns a promise.
+---@param callback fun()
+---@return Net.Promise<nil>
+function Async.create_scope(callback) end
+
 --- Returns a function that returns a promise, which resolves to the return value.
 ---
 --- ```lua
@@ -1696,8 +1744,15 @@ function Async.create_scope(callback) end
 --- say_after("world", 10).and_then(print) -- says "world" after 10s
 --- ```
 ---@generic T
----@param callback fun(...): T|nil
+---@param callback fun(...): T
 ---@return fun(...): Net.Promise<T>
+function Async.create_function(callback) end
+
+--- Similar to [`Async.create_function<T>()`](https://docs.hubos.dev/server/lua-api/async#asynccreate_functiontfunction-t)
+---
+--- Returns a promise.
+---@param callback fun()
+---@return Net.Promise<nil>
 function Async.create_function(callback) end
 
 --- - `request_options`: [Net.RequestOptions](https://docs.hubos.dev/server/lua-api/async#netrequestoptions)
@@ -1835,6 +1890,12 @@ function Async.quiz_player(player_id, option_a, option_b, option_c, textbox_opti
 ---@return Net.Promise<string|nil>
 function Async.prompt_player(player_id, character_limit, default_text) end
 
+--- Returns a promise that resolves to `string`, or `nil` for disconnected.
+---@param player_id Net.ActorId
+---@param textbox_options? Net.TextboxOptions
+---@return Net.Promise<string|nil>
+function Async.prompt_player(player_id, textbox_options) end
+
 --- - `encounter_data`: anything that could be represented as JSON.
 ---   - Read as second param in encounter_init for the encounter package
 ---
@@ -1885,3 +1946,7 @@ function Net.decode_uri_component(text) end
 --- Returns a number, specifically a cryptographically secure 64 bit random integer using the system's random number generator.
 ---@return number
 function Net.system_random() end
+
+--- Returns a number, used to resolve whether two servers have compatible versions.
+---@return number
+function Net.protocol_version() end

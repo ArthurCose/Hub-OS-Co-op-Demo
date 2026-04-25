@@ -207,9 +207,9 @@ function CoopMission:init(activity)
       self:delete_player(player_id)
     else
       -- trap the player for a bit
-      local _, _, z = Net.get_player_position_multi(player_id)
+      local _, _, z = Net.get_actor_position_multi(player_id)
 
-      Net.animate_player_properties(player_id, {
+      Net.animate_actor_properties(player_id, {
         {
           properties = { { property = "Z", value = z } },
           duration = 0.2
@@ -225,7 +225,7 @@ function CoopMission:init(activity)
     end
 
     self.spikey_plugin:disable_bot(bot_id)
-    Net.set_player_emote(player_id, SURPRISED_EMOTE)
+    Net.set_actor_emote(player_id, SURPRISED_EMOTE)
   end)
 
   self.lets_go_plugin:on_encounter_end(function(bot_id)
@@ -281,9 +281,9 @@ function CoopMission:init(activity)
     end
 
     -- face the player
-    local player_position = Net.get_player_position(event.player_id)
-    local bot_position = Net.get_bot_position(event.actor_id)
-    Net.set_bot_direction(event.actor_id, Direction.diagonal_from_points(bot_position, player_position))
+    local player_position = Net.get_actor_position(event.player_id)
+    local bot_position = Net.get_actor_position(event.actor_id)
+    Net.set_actor_direction(event.actor_id, Direction.diagonal_from_points(bot_position, player_position))
 
     Ampstr.message_player(event.player_id, ampstr_message)
 
@@ -337,7 +337,7 @@ function CoopMission:connect(player_id)
 
   local direction = point.custom_properties.Direction
 
-  Net.transfer_player(player_id, self.area_id, true, point.x, point.y, point.z, direction)
+  Net.transfer_actor(player_id, self.area_id, true, point.x, point.y, point.z, direction)
 end
 
 local function calculate_walk_time(tile_distance)
@@ -388,7 +388,7 @@ CoopMission.animate_boss_intro = Async.create_function(function(self)
       keyframes = {}
       animation_time = 0
 
-      local start_point = Net.get_player_position(id)
+      local start_point = Net.get_actor_position(id)
       local end_point = find_closest_point(self.boss_ready_points, start_point)
 
       local first_axis_property
@@ -452,7 +452,7 @@ CoopMission.animate_boss_intro = Async.create_function(function(self)
         duration = end_walk_time
       }
 
-      Net.animate_player_properties(id, keyframes)
+      Net.animate_actor_properties(id, keyframes)
 
       for _, keyframe in ipairs(keyframes) do
         animation_time = animation_time + keyframe.duration
@@ -460,7 +460,7 @@ CoopMission.animate_boss_intro = Async.create_function(function(self)
 
       Async.sleep(animation_time + 0.03).and_then(function()
         -- face boss
-        Net.animate_player_properties(id, { {
+        Net.animate_actor_properties(id, { {
           properties = { { property = "Direction", value = self.boss_object.custom_properties.Direction } },
           duration = 0
         } })
@@ -475,12 +475,12 @@ CoopMission.animate_boss_intro = Async.create_function(function(self)
     Net.slide_player_camera(id, self.boss_object.x, self.boss_object.y, self.boss_object.z, slide_duration)
   end
 
-  Net.set_bot_emote(self.boss_bot_id, SURPRISED_EMOTE)
+  Net.set_actor_emote(self.boss_bot_id, SURPRISED_EMOTE)
 
   -- message players
   Async.await(Async.sleep(animation_time * 0.5 + 0.1))
 
-  Net.set_bot_direction(self.boss_bot_id,
+  Net.set_actor_direction(self.boss_bot_id,
     Direction.reverse(string.upper(self.boss_object.custom_properties["Direction"])))
 
   local intro_message = self.boss_object.custom_properties["Intro Message"]

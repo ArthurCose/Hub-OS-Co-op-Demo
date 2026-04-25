@@ -6,11 +6,11 @@ local function update_tracked_position(exploding_effect)
   local actor_id = exploding_effect.tracked_actor_id
 
   if Net.is_bot(actor_id) then
-    exploding_effect.area_id = Net.get_bot_area(actor_id)
-    exploding_effect.position = Net.get_bot_position(actor_id)
+    exploding_effect.area_id = Net.get_actor_area(actor_id)
+    exploding_effect.position = Net.get_actor_position(actor_id)
   elseif Net.is_player(actor_id) then
-    exploding_effect.area_id = Net.get_player_area(actor_id)
-    exploding_effect.position = Net.get_player_position(actor_id)
+    exploding_effect.area_id = Net.get_actor_area(actor_id)
+    exploding_effect.position = Net.get_actor_position(actor_id)
   end
 end
 
@@ -33,7 +33,7 @@ local function explode(self, explosion_bot_id)
   local offset_x = (math.random() * 2 - 1) * radius
   local offset_y = (math.random() * 2 - 1) * radius
 
-  Net.transfer_bot(
+  Net.transfer_actor(
     explosion_bot_id,
     self.area_id,
     false,
@@ -45,9 +45,9 @@ local function explode(self, explosion_bot_id)
   Net.play_sound(self.area_id, "/server/assets/sounds/explode.ogg")
 
   if math.random(2) == 1 then
-    Net.animate_bot(explosion_bot_id, "EXPLODE")
+    Net.animate_actor(explosion_bot_id, "EXPLODE")
   else
-    Net.animate_bot(explosion_bot_id, "SMOKE")
+    Net.animate_actor(explosion_bot_id, "SMOKE")
   end
 
   -- explode again

@@ -50,7 +50,7 @@ function LetsGoPlugin:register_bot(options)
   ---@type LetsGoPlugin.Bot
   local bot = {
     id = options.bot_id,
-    area_id = Net.get_bot_area(options.bot_id),
+    area_id = Net.get_actor_area(options.bot_id),
     package_path = options.package_path,
     caught_players = {}
   }
@@ -85,7 +85,7 @@ function LetsGoPlugin:init(activity)
         goto continue_bots
       end
 
-      local bot_x, bot_y, bot_z = Net.get_bot_position_multi(bot.id)
+      local bot_x, bot_y, bot_z = Net.get_actor_position_multi(bot.id)
       local radius = bot.radius or 0.3
       local radius_sqr = radius * radius
 
@@ -95,7 +95,7 @@ function LetsGoPlugin:init(activity)
           goto continue_players
         end
 
-        local player_x, player_y, player_z = Net.get_player_position_multi(player_id)
+        local player_x, player_y, player_z = Net.get_actor_position_multi(player_id)
 
         local player_diff_x = player_x - bot_x
         local player_diff_y = player_y - bot_y
@@ -113,11 +113,11 @@ function LetsGoPlugin:init(activity)
 
           -- face the bot
           local direction = Direction.from_points(
-            Net.get_player_position(player_id),
-            Net.get_bot_position(bot.id)
+            Net.get_actor_position(player_id),
+            Net.get_actor_position(bot.id)
           )
 
-          Net.animate_player_properties(player_id, { {
+          Net.animate_actor_properties(player_id, { {
             properties = { { property = "Direction", value = direction } }
           } })
 
@@ -125,8 +125,8 @@ function LetsGoPlugin:init(activity)
             bot.activated = true
 
             -- face the player
-            bot.old_direction = Net.get_bot_direction(bot.id)
-            Net.set_bot_direction(bot.id, Direction.reverse(direction))
+            bot.old_direction = Net.get_actor_direction(bot.id)
+            Net.set_actor_direction(bot.id, Direction.reverse(direction))
 
             -- resolve delay before starting the encounter
             local delay = 3
@@ -186,7 +186,7 @@ function LetsGoPlugin:start_encounter(bot)
   bot.in_encounter = true
 
   for _, player_id in ipairs(bot.caught_players) do
-    Net.set_player_emote(player_id, "")
+    Net.set_actor_emote(player_id, "")
   end
 
   -- start encounter
@@ -235,7 +235,7 @@ function LetsGoPlugin:start_encounter(bot)
         bot.caught_players = {}
 
         -- revert facing direction
-        Net.set_bot_direction(bot.id, bot.old_direction)
+        Net.set_actor_direction(bot.id, bot.old_direction)
 
         -- call listeners
         for _, listener in ipairs(self._end_listeners) do
