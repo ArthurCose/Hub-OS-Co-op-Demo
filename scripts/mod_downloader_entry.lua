@@ -19,6 +19,7 @@ local package_ids = {
   "BattleNetwork6.Statuses.Cage",
   -- tile states
   "BattleNetwork6.TileStates.Grass",
+  "BattleNetwork6.TileStates.Poison",
 }
 
 ModDownloader.maintain(package_ids)
