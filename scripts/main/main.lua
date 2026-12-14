@@ -17,6 +17,7 @@ Net:on("player_request", function(event)
   local query = URI.parse_query(data)
   local code = query.code
 
+  if code == "" then code = "direct" end
   if not code then
     -- kick player
     Net.kick_player(event.player_id, "missing activity code")
